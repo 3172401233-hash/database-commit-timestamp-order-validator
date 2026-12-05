@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "title": "时钟回退：回退后时间戳复用旧区间，与早提交同戳",
+    "timeUnit": "ms",
+    "description": "node-b 在参考时间约 1020 处从 local=1010 回退到 800；c3 回退后再次使用 local=1000，与 c1 的 raw 时间戳相同但真实时间约 1220。"
+  },
+  "nodes": [
+    { "id": "node-a", "clockBoundMs": 1, "role": "coordinator" },
+    { "id": "node-b", "clockBoundMs": 1, "role": "worker" }
+  ],
+  "clockSamples": [
+    { "node": "node-a", "local": 990, "reference": 990, "uncertainty": 0 },
+    { "node": "node-a", "local": 1000, "reference": 1000, "uncertainty": 0 },
+    { "node": "node-a", "local": 1020, "reference": 1020, "uncertainty": 0 },
+    { "node": "node-b", "local": 1000, "reference": 1000, "uncertainty": 0 },
+    { "node": "node-b", "local": 1010, "reference": 1010, "uncertainty": 0 },
+    { "node": "node-b", "local": 800, "reference": 1020, "uncertainty": 0 },
+    { "node": "node-b", "local": 810, "reference": 1030, "uncertainty": 0 },
+    { "node": "node-b", "local": 900, "reference": 1120, "uncertainty": 0 },
+    { "node": "node-b", "local": 1005, "reference": 1225, "uncertainty": 0 }
+  ],
+  "transactions": [
+    {
+      "id": "txn-rb1",
+      "node": "node-a",
+      "writes": [ { "table": "rb", "key": "u1", "value": "A", "op": "insert" } ]
+    },
+    {
+      "id": "txn-rb2",
+      "node": "node-b",
+      "writes": [ { "table": "rb", "key": "u2", "value": "B", "op": "insert" } ]
+    },
+    {
+      "id": "txn-rb3",
+      "node": "node-b",
+      "writes": [ { "table": "rb", "key": "u3", "value": "C", "op": "insert" } ]
+    }
+  ],
+  "commits": [
+    { "id": "c1", "transactionId": "txn-rb1", "node": "node-a", "timestamp": 1000, "commitSeq": 1 },
+    { "id": "c2", "transactionId": "txn-rb2", "node": "node-b", "timestamp": 1008, "commitSeq": 2 },
+    { "id": "c3", "transactionId": "txn-rb3", "node": "node-b", "timestamp": 1000, "commitSeq": 3 }
+  ],
+  "replication": {
+    "order": [
+      { "seq": 1, "commitId": "c1" },
+      { "seq": 2, "commitId": "c2" },
+      { "seq": 3, "commitId": "c3" }
+    ],
+    "replicas": [
+      { "id": "replica-leader", "lastSeq": 3, "lagCommits": 0, "lagMs": 0 }
+    ]
+  },
+  "snapshots": [
+    {
+      "id": "s-rollback-1010",
+      "label": "raw ts=1010 时间戳快照：朴素结果误含回退后的 c3",
+      "timestamp": 1010,
+      "node": "node-a",
+      "replica": "replica-leader"
+    },
+    {
+      "id": "s-rollback-seq3",
+      "label": "序列锚定 snapshot sequence=3：回退窗口提交按权威顺序全部可见",
+      "timestamp": 1010,
+      "node": "node-a",
+      "replica": "replica-leader",
+      "sequence": 3
+    }
+  ]
+}

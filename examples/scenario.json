@@ -1,0 +1,84 @@
+{
+  "meta": {
+    "title": "综合场景：时钟偏差倒序 + 回退同戳 + 副本延迟",
+    "timeUnit": "ms",
+    "description": "单数据集内同时包含并发时钟偏差、节点回退复用时间戳与副本复制延迟，用于 CLI 演示与端到端测试。"
+  },
+  "nodes": [
+    { "id": "node-a", "clockBoundMs": 1, "role": "coordinator" },
+    { "id": "node-b", "clockBoundMs": 1, "role": "worker-skew" },
+    { "id": "node-c", "clockBoundMs": 1, "role": "worker-rollback" }
+  ],
+  "clockSamples": [
+    { "node": "node-a", "local": 900, "reference": 900 },
+    { "node": "node-a", "local": 1000, "reference": 1000 },
+    { "node": "node-a", "local": 1100, "reference": 1100 },
+    { "node": "node-b", "local": 800, "reference": 900 },
+    { "node": "node-b", "local": 900, "reference": 1000 },
+    { "node": "node-b", "local": 1000, "reference": 1100 },
+    { "node": "node-c", "local": 1000, "reference": 1000 },
+    { "node": "node-c", "local": 1010, "reference": 1010 },
+    { "node": "node-c", "local": 800, "reference": 1020 },
+    { "node": "node-c", "local": 810, "reference": 1030 },
+    { "node": "node-c", "local": 900, "reference": 1120 },
+    { "node": "node-c", "local": 1005, "reference": 1225 }
+  ],
+  "transactions": [
+    { "id": "txn-m1", "node": "node-a", "writes": [ { "table": "main", "key": "k1", "value": "one", "op": "insert" } ] },
+    { "id": "txn-m2", "node": "node-b", "writes": [ { "table": "main", "key": "k2", "value": "two", "op": "insert" } ] },
+    { "id": "txn-m3", "node": "node-c", "writes": [ { "table": "main", "key": "k3", "value": "three", "op": "insert" } ] },
+    { "id": "txn-m4", "node": "node-a", "writes": [ { "table": "main", "key": "k4", "value": "four", "op": "insert" } ] },
+    { "id": "txn-m5", "node": "node-a", "writes": [ { "table": "main", "key": "k5", "value": "five", "op": "insert" } ] }
+  ],
+  "commits": [
+    { "id": "m-c1", "transactionId": "txn-m1", "node": "node-a", "timestamp": 1000, "commitSeq": 1 },
+    { "id": "m-c2", "transactionId": "txn-m2", "node": "node-b", "timestamp": 950, "commitSeq": 2 },
+    { "id": "m-c3", "transactionId": "txn-m3", "node": "node-c", "timestamp": 1000, "commitSeq": 3 },
+    { "id": "m-c4", "transactionId": "txn-m4", "node": "node-a", "timestamp": 1020, "commitSeq": 4 },
+    { "id": "m-c5", "transactionId": "txn-m5", "node": "node-a", "timestamp": 1030, "commitSeq": 5 }
+  ],
+  "replication": {
+    "order": [
+      { "seq": 1, "commitId": "m-c1" },
+      { "seq": 2, "commitId": "m-c2" },
+      { "seq": 3, "commitId": "m-c3" },
+      { "seq": 4, "commitId": "m-c4" },
+      { "seq": 5, "commitId": "m-c5" }
+    ],
+    "replicas": [
+      { "id": "replica-leader", "lastSeq": 5, "lagCommits": 0, "lagMs": 0 },
+      { "id": "replica-lag", "lastSeq": 3, "lagCommits": 2, "lagMs": 180 }
+    ]
+  },
+  "snapshots": [
+    {
+      "id": "m-s1",
+      "label": "ts=975 且位于 leader：朴素结果只见倒序的 m-c2",
+      "timestamp": 975,
+      "node": "node-a",
+      "replica": "replica-leader"
+    },
+    {
+      "id": "m-s2",
+      "label": "ts=1010 且位于滞后副本(seq<=3)：误见 m-c2/m-c3",
+      "timestamp": 1010,
+      "node": "node-a",
+      "replica": "replica-lag"
+    },
+    {
+      "id": "m-s3",
+      "label": "ts=1040 且位于滞后副本：叠加 m-c4/m-c5 复制延迟",
+      "timestamp": 1040,
+      "node": "node-a",
+      "replica": "replica-lag"
+    },
+    {
+      "id": "m-s4",
+      "label": "sequence=5 序列锚定：权威全序安全可见全部提交",
+      "timestamp": 1040,
+      "node": "node-a",
+      "replica": "replica-leader",
+      "sequence": 5
+    }
+  ]
+}

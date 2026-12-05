@@ -1,0 +1,59 @@
+{
+  "meta": {
+    "title": "同一时间戳冲突：两个提交 raw timestamp 完全相同",
+    "timeUnit": "ms",
+    "description": "c1 在 node-a(raw=2000, 真实约2000)，c2 在慢 50ms 的 node-b(raw=2000, 真实约2050)；必须用 commitSeq 裁决。"
+  },
+  "nodes": [
+    { "id": "node-a", "clockBoundMs": 1 },
+    { "id": "node-b", "clockBoundMs": 1 }
+  ],
+  "clockSamples": [
+    { "node": "node-a", "local": 1990, "reference": 1990 },
+    { "node": "node-a", "local": 2010, "reference": 2010 },
+    { "node": "node-b", "local": 1950, "reference": 2000 },
+    { "node": "node-b", "local": 1970, "reference": 2020 }
+  ],
+  "transactions": [
+    {
+      "id": "txn-st1",
+      "node": "node-a",
+      "writes": [ { "table": "st", "key": "a", "value": "v1", "op": "insert" } ]
+    },
+    {
+      "id": "txn-st2",
+      "node": "node-b",
+      "writes": [ { "table": "st", "key": "b", "value": "v2", "op": "insert" } ]
+    }
+  ],
+  "commits": [
+    { "id": "c1", "transactionId": "txn-st1", "node": "node-a", "timestamp": 2000, "commitSeq": 1 },
+    { "id": "c2", "transactionId": "txn-st2", "node": "node-b", "timestamp": 2000, "commitSeq": 2 }
+  ],
+  "replication": {
+    "order": [
+      { "seq": 1, "commitId": "c1" },
+      { "seq": 2, "commitId": "c2" }
+    ],
+    "replicas": [
+      { "id": "replica-leader", "lastSeq": 2, "lagCommits": 0, "lagMs": 0 }
+    ]
+  },
+  "snapshots": [
+    {
+      "id": "s-tie-2025",
+      "label": "raw ts=2025 快照：朴素时间戳把真实尚未发生的 c2 判为可见",
+      "timestamp": 2025,
+      "node": "node-a",
+      "replica": "replica-leader"
+    },
+    {
+      "id": "s-tie-seq2",
+      "label": "序列锚定 sequence=2：同戳冲突按 commitSeq 全序解决",
+      "timestamp": 2025,
+      "node": "node-a",
+      "replica": "replica-leader",
+      "sequence": 2
+    }
+  ]
+}

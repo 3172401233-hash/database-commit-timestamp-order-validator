@@ -1,0 +1,65 @@
+{
+  "meta": {
+    "title": "并发提交：节点时钟偏差使后提交事务拿到更早时间戳",
+    "timeUnit": "ms",
+    "description": "node-b 时钟比可信时间慢约 100ms；c1 先提交(raw=1000)，c2 后提交(raw=950)。"
+  },
+  "nodes": [
+    { "id": "node-a", "clockBoundMs": 1, "role": "coordinator" },
+    { "id": "node-b", "clockBoundMs": 1, "role": "worker" }
+  ],
+  "clockSamples": [
+    { "node": "node-a", "local": 900, "reference": 900, "uncertainty": 0 },
+    { "node": "node-a", "local": 1000, "reference": 1000, "uncertainty": 0 },
+    { "node": "node-a", "local": 1100, "reference": 1100, "uncertainty": 0 },
+    { "node": "node-b", "local": 800, "reference": 900, "uncertainty": 0 },
+    { "node": "node-b", "local": 900, "reference": 1000, "uncertainty": 0 },
+    { "node": "node-b", "local": 1000, "reference": 1100, "uncertainty": 0 }
+  ],
+  "transactions": [
+    {
+      "id": "txn-c1",
+      "node": "node-a",
+      "writes": [
+        { "table": "orders", "key": "o-1", "value": "alice-first", "op": "insert" }
+      ]
+    },
+    {
+      "id": "txn-c2",
+      "node": "node-b",
+      "writes": [
+        { "table": "orders", "key": "o-2", "value": "bob-second", "op": "insert" }
+      ]
+    }
+  ],
+  "commits": [
+    { "id": "c1", "transactionId": "txn-c1", "node": "node-a", "timestamp": 1000, "commitSeq": 1 },
+    { "id": "c2", "transactionId": "txn-c2", "node": "node-b", "timestamp": 950, "commitSeq": 2 }
+  ],
+  "replication": {
+    "order": [
+      { "seq": 1, "commitId": "c1" },
+      { "seq": 2, "commitId": "c2" }
+    ],
+    "replicas": [
+      { "id": "replica-leader", "lastSeq": 2, "lagCommits": 0, "lagMs": 0 }
+    ]
+  },
+  "snapshots": [
+    {
+      "id": "s-time-975",
+      "label": "时间戳快照 raw ts=975（node-a 可信时钟）",
+      "timestamp": 975,
+      "node": "node-a",
+      "replica": "replica-leader"
+    },
+    {
+      "id": "s-seq-1",
+      "label": "序列锚定快照 sequence=1（c1 之后、c2 之前）",
+      "timestamp": 975,
+      "node": "node-a",
+      "replica": "replica-leader",
+      "sequence": 1
+    }
+  ]
+}

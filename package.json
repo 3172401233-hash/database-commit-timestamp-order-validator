@@ -1,0 +1,21 @@
+{
+  "name": "database-commit-timestamp-order-validator",
+  "version": "1.0.0",
+  "description": "Verify commit timestamps against offline node clock samples and compute safe snapshot visibility sets under clock skew, rollback, timestamp conflicts and replica lag.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.16.0"
+  },
+  "bin": {
+    "commit-timestamp-validator": "src/cli.js"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "node src/cli.js examples/scenario.json",
+    "demo:concurrent": "node src/cli.js examples/concurrent-skew.json",
+    "demo:rollback": "node src/cli.js examples/clock-rollback.json",
+    "demo:tie": "node src/cli.js examples/same-timestamp.json",
+    "demo:lag": "node src/cli.js examples/replica-delay.json"
+  }
+}

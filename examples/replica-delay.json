@@ -1,0 +1,53 @@
+{
+  "meta": {
+    "title": "延迟复制：时间戳已可见但副本尚未应用",
+    "timeUnit": "ms",
+    "description": "replica-b 只应用到全局 seq=1，c2/c3 虽满足时间戳 cutoff，但在该副本上不安全可见。"
+  },
+  "nodes": [
+    { "id": "node-leader", "clockBoundMs": 0, "role": "leader" }
+  ],
+  "clockSamples": [
+    { "node": "node-leader", "local": 2990, "reference": 2990 },
+    { "node": "node-leader", "local": 3000, "reference": 3000 },
+    { "node": "node-leader", "local": 3020, "reference": 3020 },
+    { "node": "node-leader", "local": 3040, "reference": 3040 }
+  ],
+  "transactions": [
+    { "id": "txn-lag1", "node": "node-leader", "writes": [ { "table": "rd", "key": "u1", "value": "1", "op": "insert" } ] },
+    { "id": "txn-lag2", "node": "node-leader", "writes": [ { "table": "rd", "key": "u2", "value": "2", "op": "insert" } ] },
+    { "id": "txn-lag3", "node": "node-leader", "writes": [ { "table": "rd", "key": "u3", "value": "3", "op": "insert" } ] }
+  ],
+  "commits": [
+    { "id": "c1", "transactionId": "txn-lag1", "node": "node-leader", "timestamp": 3000, "commitSeq": 1 },
+    { "id": "c2", "transactionId": "txn-lag2", "node": "node-leader", "timestamp": 3010, "commitSeq": 2 },
+    { "id": "c3", "transactionId": "txn-lag3", "node": "node-leader", "timestamp": 3020, "commitSeq": 3 }
+  ],
+  "replication": {
+    "order": [
+      { "seq": 1, "commitId": "c1" },
+      { "seq": 2, "commitId": "c2" },
+      { "seq": 3, "commitId": "c3" }
+    ],
+    "replicas": [
+      { "id": "replica-a", "lastSeq": 3, "lagCommits": 0, "lagMs": 0 },
+      { "id": "replica-b", "lastSeq": 1, "lagCommits": 2, "lagMs": 150 }
+    ]
+  },
+  "snapshots": [
+    {
+      "id": "s-delay-b",
+      "label": "查询落在滞后副本 replica-b",
+      "timestamp": 3030,
+      "node": "node-leader",
+      "replica": "replica-b"
+    },
+    {
+      "id": "s-delay-a",
+      "label": "查询落在已追平副本 replica-a",
+      "timestamp": 3030,
+      "node": "node-leader",
+      "replica": "replica-a"
+    }
+  ]
+}
